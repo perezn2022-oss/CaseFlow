@@ -1,0 +1,477 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CaseFlow Dashboard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      color: #172b4d;
+      margin: 0;
+      padding: 30px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    header {
+      background: #142d52;
+      color: white;
+      padding: 30px;
+      border-radius: 12px;
+    }
+
+    .card {
+      background: white;
+      padding: 25px;
+      margin-top: 20px;
+      border-radius: 12px;
+      border: 1px solid #dce3ee;
+    }
+
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>CaseFlow</h1>
+      <p>AI-Assisted Matter Intake and Review</p>
+    </header>
+
+    <div class="card">
+    <h2>Create a New Matter</h2>
+    <form id="matterForm">
+        <input type="text" id="matterName"
+               placeholder="Client or matter name" required>
+        <input type="text" id="matterChannel"
+               placeholder="Intake channel (phone, email, etc.)">
+        <button type="submit">Create Matter</button>
+    </form>
+    <p id="message"></p>
+</div>
+
+<div class="card">
+    <h2>Existing Matters</h2>
+    <button type="button" onclick="loadMatters()">
+        Refresh Matters
+    </button>
+    <div id="matterList">Loading...</div>
+</div>
+
+  </div>
+
+<script>
+async function loadMatters() {
+    const list = document.getElementById("matterList");
+
+    try {
+        const response = await fetch("/api/matters");
+        const data = await response.json();
+
+        list.innerHTML = "";
+        data.forEach(matter => {
+            const card = document.createElement("div");
+            card.className = "card";
+            const heading = document.createElement("h3");
+            heading.textContent = matter.client;
+            card.appendChild(heading);
+            const info = document.createElement("p");
+            info.textContent = "Intake channel: " + matter.channel;
+            card.appendChild(info);
+                        const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Open Matter";
+            button.onclick = () => {
+                                fetch("/api/matters/" + matter.id)
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error("Could not load matter");
+                        }
+                        return response.json();
+                    })
+                    .then(details => {
+                        const panel = document.createElement("div");
+                        panel.className = "card";
+                        const title = document.createElement("h3");
+                        title.textContent = "Matter Details";
+                        panel.appendChild(title);
+                        const fields = [
+                            ["Client", details.client],
+                            ["Incident Date", details.incident_date],
+                            ["Insurance Company", details.insurer],
+                            ["Intake Channel", details.channel]
+                        ];
+                        fields.forEach(([label, value]) => {
+                            const p = document.createElement("p");
+                            p.textContent = label + ": " + (value || "Not provided");
+                            panel.appendChild(p);
+                        });
+                                                const alertTitle = document.createElement("h3");
+                        alertTitle.textContent = "Attorney Review Alerts";
+                        panel.appendChild(alertTitle);
+
+                        const alerts = details.alerts || [];
+                        if (alerts.length === 0) {
+                            const p = document.createElement("p");
+                            p.textContent = "No active alerts.";
+                            panel.appendChild(p);
+                        } else {
+                            alerts.forEach(item => {
+                                const p = document.createElement("p");
+                                p.textContent = item.status + ": " + item.reason;
+                                p.style.color = "#b91c1c";
+                                panel.appendChild(p);
+                            });
+                        }
+
+                                                const factTitle = document.createElement("h3");
+                        factTitle.textContent = "Extracted Facts";
+                        panel.appendChild(factTitle);
+
+                        const candidates = details.candidates || [];
+                        if (candidates.length === 0) {
+                            const p = document.createElement("p");
+                            p.textContent = "No extracted facts available.";
+                            panel.appendChild(p);
+                        } else {
+                            candidates.forEach(item => {
+                                const p = document.createElement("p");
+                                p.textContent = item.field + ": " + item.value + " | Status: " + item.status;
+                                                               panel.appendChild(p);
+                ["accept", "reject"].forEach(action => {
+                  const reviewButton = document.createElement("button");
+                  reviewButton.type = "button";
+                  reviewButton.textContent =
+                    action === "accept" ? "Approve" : "Reject";
+                  reviewButton.style.marginRight = "10px";
+
+                  reviewButton.onclick = async () => {
+                    try {
+                      const response = await fetch(
+                        "/api/candidates/" + item.id + "/review",
+                        {
+                          method: "POST",
+                          headers: {
+                            "Content-Type": "application/json",
+                            "X-Role": "attorney"
+                          },
+                          body: JSON.stringify({ action: action })
+                        }
+                      );
+
+                      const data = await response.json();
+
+                      if (!response.ok) {
+                        throw new Error(data.error || "Review failed");
+                      }
+
+                      button.click();
+                    } catch (error) {
+                      alert(error.message);
+                    }
+                  };
+
+                  panel.appendChild(reviewButton);
+                });
+                            });
+                        }
+
+                                                const sourceTitle = document.createElement("h3");
+                        sourceTitle.textContent = "Source Documents";
+                        panel.appendChild(sourceTitle);
+
+                        const sources = details.sources || [];
+                        if (sources.length === 0) {
+                            const p = document.createElement("p");
+                            p.textContent = "No source documents available.";
+                            panel.appendChild(p);
+                        } else {
+                            sources.forEach(item => {
+                                const p = document.createElement("p");
+                                p.textContent = item.filename + ": " + item.source_text;
+                                panel.appendChild(p);
+                            });
+                        }
+                        const addTitle = document.createElement("h3");
+                        addTitle.textContent = "Add Source Document";
+                        panel.appendChild(addTitle);
+
+                        const sourceInput = document.createElement("textarea");
+                        sourceInput.placeholder = "Enter client notes or document text";
+                        sourceInput.style.width = "100%";
+                        sourceInput.style.height = "120px";
+                        panel.appendChild(sourceInput);
+
+                        const addButton = document.createElement("button");
+                        addButton.textContent = "Add and Analyze";
+                        addButton.type = "button";
+
+                        addButton.onclick = async () => {
+                            try {
+                                const response = await fetch("/api/matters/" + matter.id + "/sources", {
+                                    method: "POST",
+                                    headers: {"Content-Type": "application/json"},
+                                    body: JSON.stringify({
+                                        filename: "intake-note.txt",
+                                        text: sourceInput.value
+                                    })
+                                });
+
+                                if (!response.ok) {
+                                    throw new Error(await response.text());
+                                }
+
+                                alert("Source analyzed successfully!");
+                                button.click();
+                            } catch (error) {
+                                alert(error.message);
+                            }
+                        };
+
+                        panel.appendChild(addButton);
+                                                const taskTitle = document.createElement("h3");
+                        taskTitle.textContent = "Task Management";
+                        panel.appendChild(taskTitle);
+
+                        const tasks = details.tasks || [];
+                        if (tasks.length === 0) {
+                            const p = document.createElement("p");
+                            p.textContent = "No tasks assigned.";
+                            panel.appendChild(p);
+                        } else {
+                            tasks.forEach(item => {
+                                const p = document.createElement("p");
+                                p.textContent = item.title + " | Assigned to: " + item.owner + " | Status: " + item.status;
+                                panel.appendChild(p);
+                            });
+                        }
+
+                        const taskInput = document.createElement("input");
+                        taskInput.placeholder = "Enter task title";
+                        panel.appendChild(taskInput);
+
+                        const ownerInput = document.createElement("input");
+                        ownerInput.placeholder = "Assigned staff member";
+                        panel.appendChild(ownerInput);
+
+                        const taskButton = document.createElement("button");
+                        taskButton.textContent = "Create Task";
+                        taskButton.type = "button";
+
+                        taskButton.onclick = async () => {
+                            try {
+                                const response = await fetch("/api/matters/" + matter.id + "/tasks", {
+                                    method: "POST",
+                                    headers: {"Content-Type": "application/json"},
+                                    body: JSON.stringify({
+                                        title: taskInput.value,
+                                        owner: ownerInput.value
+                                    })
+                                });
+
+                                const data = await response.json();
+
+                                if (!response.ok) {
+                                    throw new Error(data.error || "Task creation failed");
+                                }
+
+                                alert("Task created successfully!");
+                                button.click();
+                            } catch (error) {
+                                alert(error.message);
+                            }
+                        };
+
+                        panel.appendChild(taskButton);
+          
+                                                const summaryTitle = document.createElement("h3");
+                        summaryTitle.textContent = "Case Summary";
+                        panel.appendChild(summaryTitle);
+
+                        const summaryButton = document.createElement("button");
+                        summaryButton.type = "button";
+                        summaryButton.textContent = "Generate Case Summary";
+
+                        const summaryOutput = document.createElement("pre");
+                        summaryOutput.style.whiteSpace = "pre-wrap";
+
+                        summaryButton.onclick = async () => {
+                            try {
+                                const response = await fetch(
+                                    "/api/matters/" + matter.id + "/summary",
+                                    { method: "POST" }
+                                );
+
+                                const data = await response.json();
+
+                                if (!response.ok) {
+                                    throw new Error(data.error || "Summary failed");
+                                }
+
+                                summaryOutput.textContent = data.body || data.summary || JSON.stringify(data, null, 2);
+                            } catch (error) {
+                                alert(error.message);
+                            }
+                        };
+
+                        panel.appendChild(summaryButton);
+                        panel.appendChild(summaryOutput);
+                        const alertsTitle = document.createElement("h3");
+                        alertsTitle.textContent = "Case Alerts";
+                        panel.appendChild(alertsTitle);
+                        const alertsContainer = document.createElement("div");
+                        panel.appendChild(alertsContainer);
+
+                        fetch("/api/matters/" + matter.id)
+                            .then(response => response.json())
+                            .then(alertData => {
+                                if (!alertData.alerts || alertData.alerts.length === 0) {
+                                    const noAlerts = document.createElement("p");
+                                    noAlerts.textContent = "No active alerts.";
+                                    alertsContainer.appendChild(noAlerts);
+                                } else {
+                                    alertData.alerts.forEach(item => {
+                                        const alertRow = document.createElement("p");
+                                        alertRow.textContent = item.rule + " | " + item.reason + " | Status: " + item.status;
+                                        alertRow.style.color = "#b91c1c";
+                                        alertsContainer.appendChild(alertRow);
+                                    });
+                                }
+                            })
+                            .catch(error => console.error(error));
+                        const decisionTitle = document.createElement("h3");
+                        decisionTitle.textContent = "Attorney Decision";
+                        panel.appendChild(decisionTitle);
+
+                        const decisionSelect = document.createElement("select");
+
+                        ["accept", "decline", "defer"].forEach(value => {
+                            const option = document.createElement("option");
+                            option.value = value;
+                            option.textContent = value;
+                            decisionSelect.appendChild(option);
+                        });
+
+                        panel.appendChild(decisionSelect);
+                                                const decisionButton = document.createElement("button");
+                        decisionButton.type = "button";
+                        decisionButton.textContent = "Submit Attorney Decision";
+
+                        decisionButton.onclick = async () => {
+                            try {
+                                const response = await fetch(
+                                    "/api/matters/" + matter.id + "/decision",
+                                    {
+                                        method: "POST",
+                                        headers: {
+                                            "Content-Type": "application/json",
+                                            "X-Role": "attorney",
+                                            "X-Actor": "demo-attorney"
+                                        },
+                                        body: JSON.stringify({
+                                            decision: decisionSelect.value
+                                        })
+                                    }
+                                );
+
+                                const data = await response.json();
+
+                                if (!response.ok) {
+                                    throw new Error(data.error || "Decision failed");
+                                }
+
+                                alert("Attorney decision saved successfully!");
+                                button.click();
+                            } catch (error) {
+                                alert(error.message);
+                            }
+                        };
+
+                        panel.appendChild(decisionButton);
+                        const auditTitle = document.createElement("h3");
+                        auditTitle.textContent = "Audit History";
+                        panel.appendChild(auditTitle);
+
+                        const auditContainer = document.createElement("div");
+                        panel.appendChild(auditContainer);
+
+                        fetch("/api/matters/" + matter.id)
+                            .then(response => response.json())
+                            .then(auditData => {
+                                if (!auditData.audit || auditData.audit.length === 0) {
+                                    auditContainer.textContent = "No audit history.";
+                                } else {
+                                    auditData.audit.forEach(item => {
+                                        const auditRow = document.createElement("p");
+                                        auditRow.textContent = item.action + " | " + item.actor + " | " + item.created;
+                                        auditContainer.appendChild(auditRow);
+                                    });
+                                }
+                            })
+                            .catch(error => console.error(error));
+                        card.querySelector(".matter-details")?.remove();
+                        panel.classList.add("matter-details");
+                        card.appendChild(panel);
+                    })
+                    .catch(error => alert(error.message));
+            };
+            card.appendChild(button);
+            list.appendChild(card);
+        });
+    } catch (error) {
+        list.textContent = "Could not load matters: " + error.message;
+    }
+}
+
+document.getElementById("matterForm").addEventListener(
+    "submit", async function(event) {
+        event.preventDefault();
+
+        const name = document.getElementById("matterName").value;
+        const channel = document.getElementById("matterChannel").value;
+
+        try {
+            const response = await fetch("/api/matters", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    client: name,
+                    channel: channel
+                })
+            });
+
+            const data = await response.json();
+
+            document.getElementById("message").textContent =
+                response.ok
+                    ? "Matter created successfully!"
+                    : "Error: " + JSON.stringify(data);
+
+            if (response.ok) {
+                document.getElementById("matterForm").reset();
+                loadMatters();
+            }
+        } catch (error) {
+            document.getElementById("message").textContent =
+                "Error: " + error.message;
+        }
+    }
+);
+
+loadMatters();
+</script>
+</body>
+</html>

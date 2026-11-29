@@ -1,0 +1,5 @@
+Client: Jordan Example
+Incident date: 2026-08-12
+Amount: $1200
+Treatment: Initial clinic visit
+Hearing tomorrow
