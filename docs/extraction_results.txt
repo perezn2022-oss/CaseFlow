@@ -1,0 +1,14 @@
+Document 1: 2/2 correct
+Document 2: 2/2 correct
+Document 3: 2/2 correct
+Document 4: 2/2 correct
+Document 5: 2/2 correct
+Document 6: 2/2 correct
+Document 7: 2/2 correct
+Document 8: 2/2 correct
+Document 9: 2/2 correct
+Document 10: 2/2 correct
+Documents tested: 10
+Correct fields: 20/20
+Exact-match recall: 100.00%
+Unexpected candidates: 0

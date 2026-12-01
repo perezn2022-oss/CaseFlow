@@ -1,0 +1,6 @@
+Requests completed: 100
+Successful responses: 100/100
+Average response: 1.61 ms
+Fastest response: 0.96 ms
+Slowest response: 33.13 ms
+P95 response time: 1.90 ms
