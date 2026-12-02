@@ -23,4 +23,11 @@
 
 **Security:** NFR-01–04 and 15 are not production-grade. Headers can be forged, no MFA, TLS, or encryption-at-rest. Never use real confidential data.
 
-**Evidence not yet collected:** real stakeholder interview, 10-document/20-field extraction benchmark, page load p95, deployed controls, human usability review. Do not claim these as completed.
+## Validation evidence
+
+- Extraction: 10 synthetic documents, 20/20 expected fields, 100% exact-match recall, zero unexpected candidates.
+- Performance: 100/100 successful local HTTP requests, 1.61 ms average, 1.90 ms P95.
+- Results: extraction_results.txt and performance_results.txt.
+- Limitations: labeled synthetic text only; HTTP timing excludes browser rendering.
+
+**Outstanding evidence:** Real stakeholder interview, human usability review, full browser performance and deployed security controls.

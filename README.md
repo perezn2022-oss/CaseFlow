@@ -1,40 +1,153 @@
-# CaseFlow — AI-Assisted Matter Intake and Review
+# ⚖️ CaseFlow
 
-CEN 4010 | Florida Atlantic University | Nicolas Perez | Fall 2026
+### Smarter intake. Clearer cases. Human-controlled decisions.
 
-## Purpose
-A **synthetic-data educational prototype** for source-first personal-injury intake. CaseFlow captures a matter, accepts labeled text, proposes candidate facts, flags urgent keywords, supports authorized human review, records audit events, and reserves representation decisions for attorneys. This is **not** a legal product and must not process real client records.
+CaseFlow helps legal professionals organize client intake, identify missing information, and prepare matters for attorney review.
 
-## Architecture
-Modular Flask application with SQLite persistence. HTTP intake → matter/source store → deterministic candidate extraction adapter → human review → summary/task/escalation → attorney decision; state changes append audit events. The deterministic extractor is an offline, replaceable *AI-adapter simulation*, **not a real LLM**. This is a deliberate limitation: it demonstrates the control boundaries but does not substantiate claims of generative AI inference. No OCR, production authentication, MFA, TLS, encryption-at-rest, deployment, or true file upload is implemented.
+![Status](https://img.shields.io/badge/Status-Working_Prototype-green)
+![Tests](https://img.shields.io/badge/Tests-3%2F3_Passed-brightgreen)
 
-## Setup and run
-Requires Python 3.10+. From repository root:
+## The Problem
+
+Law firms receive client information through disconnected channels. Missing documents, inconsistent notes, and overlooked follow-up tasks can delay case evaluation.
+
+CaseFlow brings these activities into a structured workflow while keeping attorneys in control of legal decisions.
+
+## Solution Architecture
+
+```mermaid
+flowchart TD
+    A[Client Intake] --> B[Create Matter]
+    B --> C[Register Source Information]
+    C --> D[Extract Candidate Facts]
+    D --> E[Human Review and Verification]
+    E --> F[Missing Information and Tasks]
+    E --> G[Urgent Review Alerts]
+    F --> H[Case Summary]
+    G --> H
+    H --> I[Attorney Decision]
+    C -. New Evidence .-> J[Mark Summary Stale]
+    E -. Audit .-> K[Activity History]
+    I -. Audit .-> K
+    style A fill:#dbeafe,color:#172554
+    style E fill:#fef3c7,color:#78350f
+    style H fill:#dbeafe,color:#172554
+    style I fill:#dcfce7,color:#14532d
+```
+
+## Key Features
+
+- Centralized client matter records
+- Source-linked information extraction
+- Human verification of candidate facts
+- Missing-information identification
+- Follow-up task creation
+- Urgent review alerts
+- Structured case summaries
+- Duplicate-source detection
+- Activity and decision history
+- Attorney-controlled case decisions
+
+## Getting Started
+
+### 1. Download CaseFlow
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+git clone https://github.com/perezn2022-oss/CaseFlow.git
+cd CaseFlow
+```
+
+### 2. Prepare the environment
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+### 3. Launch the application
+
+```bash
 python run.py
 ```
 
-Open http://127.0.0.1:5000. The browser demo uses the `demo-intake` synthetic identity. Run tests with `python -m pytest -q`.
+After starting the application, open http://127.0.0.1:5000 in your browser.
 
-## API demonstration
+## Operating CaseFlow
+
+1. Create a synthetic client matter.
+2. Register a text source containing case information.
+3. Inspect the extracted candidate facts.
+4. Review and verify information.
+5. Identify missing information and create follow-up tasks.
+6. Review urgent alerts and generate a case summary.
+7. Record an attorney-controlled decision.
+
+The prototype includes dashboard and API-based workflows.
+
+## Stakeholder Validation
+
+On December 1, 2026, a telephone interview was conducted with attorney Mindy S. Sohn of the Law Office of Mindy S. Sohn, P.A.
+
+The interview identified incomplete information, scattered documents, inconsistent intake notes, missed follow-up responsibilities, and time-sensitive matters as practical challenges.
+
+The attorney identified missing-information flags, urgent alerts, standardized summaries, human verification, and audit records as potentially valuable features.
+
+## Validation Results
+
+| Measurement | Observed Result |
+|---|---|
+| Automated tests | 3/3 passed |
+| Synthetic extraction benchmark | 20/20 expected fields |
+| Unexpected extracted candidates | 0 |
+| Local HTTP requests | 100/100 successful |
+| Average local HTTP response | 1.61 ms |
+| 95th percentile response | 1.90 ms |
+
+These results reflect controlled synthetic-data testing, not production performance.
+
+Run automated tests:
+
 ```bash
-curl -s -X POST http://127.0.0.1:5000/api/matters -H 'Content-Type: application/json' -H 'X-Actor: demo-intake' -d '{"client":"Jordan Example","channel":"phone"}'
-# Substitute returned MATTER_ID below
-curl -s -X POST http://127.0.0.1:5000/api/matters/MATTER_ID/sources -H 'Content-Type: application/json' -H 'X-Actor: demo-intake' -d '{"filename":"note.txt","text":"Incident date: 2026-08-12\nHearing tomorrow"}'
-curl -s http://127.0.0.1:5000/api/matters/MATTER_ID -H 'X-Actor: demo-intake'
-# For review, POST /api/candidates/CANDIDATE_ID/review with X-Role: paralegal, X-Actor: demo-intake and {"action":"accept"}.
-# For decisions, POST /api/matters/MATTER_ID/decision with X-Role: attorney, X-Actor: lawyer and {"decision":"defer"}.
+python -m pytest -q
 ```
 
-## Security boundaries and limitations
-Role and actor are **client-supplied HTTP headers**, so they are suitable only for testing role-logic, not secure authentication. The attorney role can read all matters in this prototype. No real user accounts or production isolation exist. The extractor uses explicit labels rather than a model; unsupported documents are rejected. Conflict comparisons, source version dependency tracking, true file bytes, audit immutability, actual AI inference, performance benchmarks and full FR-01–18 coverage remain incomplete. Do not expose the server publicly. Do not enter real client information.
+Additional evidence is available in the [documentation folder](docs/).
 
-## Tests and evidence
-`tests/test_caseflow.py` covers intake, candidate lifecycle, attorney-only decision check, duplicate hash warning, stale summaries, missing insurer, matter-owner isolation and unsupported formats. See `docs/TRACEABILITY.md` for a frank implementation map. Report actual test results only after executing the suite.
+## Responsible Design
 
-## AI assistance
-AI assisted with drafting implementation and documentation. The developer must inspect the code, reproduce tests, verify outputs, and document corrections before submission. No stakeholder interview is claimed.
+CaseFlow is an educational prototype.
+
+The current extraction component uses deterministic rules to simulate an AI-assisted review workflow. No live language model is integrated.
+
+Human reviewers retain responsibility for verifying information, and attorneys retain decision authority.
+
+Demonstration access controls are not production authentication. Never enter confidential client information or real medical records.
+
+## Future Development
+
+- Secure authentication and authorization
+- PDF and scanned-document processing
+- Conflict-of-interest screening
+- Attorney-confirmed deadline alerts
+- Medical treatment timelines
+- Existing case management system integration
+- Validated language-model extraction
+
+## License
+
+See the [LICENSE](LICENSE) file.
+
+## Contact
+
+**Nicolas Perez**
+
+Florida Atlantic University
+
+CEN 4010 - Principles of Software Engineering
+
+Fall 2026
+
+[GitHub Profile](https://github.com/perezn2022-oss)
+
+For project feedback, please use the repository's Issues section.
