@@ -6,6 +6,7 @@ from pathlib import Path
 def create_app(test_config=None):
     app = Flask(__name__, template_folder=str(Path(__file__).resolve().parent / "templates"))
     app.config.update(
+        AI_ENABLED=os.environ.get("CASEFLOW_AI_ENABLED") == "1",
         DATABASE=os.environ.get("CASEFLOW_DB", "caseflow.sqlite3"),
         UPLOAD_DIR=os.environ.get("CASEFLOW_UPLOAD_DIR", "uploads"),
     )
@@ -79,14 +80,37 @@ def create_app(test_config=None):
         d=request.get_json(silent=True) or {};s=d.get('text','');filename=d.get('filename','source.txt')
         if not isinstance(s,str) or not s.strip() or len(s)>100000:return fail('text required, maximum 100000 characters')
         if not filename.endswith('.txt'):return fail('prototype supports text files only')
+        ai_results = []
+        if app.config.get("AI_ENABLED"):
+            try:
+                from .ai_extractor import extract_candidates
+                ai_results = extract_candidates(s)
+            except Exception:
+                app.logger.warning("AI extraction failed")
+                return fail("AI analysis unavailable. Please retry.", 503)
         sid=uid();digest=hashlib.sha256(s.encode()).hexdigest();existing=db().execute('SELECT id FROM sources WHERE matter_id=? AND sha256=?',(mid,digest)).fetchone()
         version=db().execute('SELECT COUNT(*) FROM sources WHERE matter_id=? AND filename=?',(mid,filename)).fetchone()[0]+1
         db().execute('INSERT INTO sources VALUES(?,?,?,?,?,?,?,?)',(sid,mid,filename,'text/plain',digest,version,s,now()))
-        # Candidate-only extraction: explicit labeled text, never an autonomous decision.
-        found=[]
-        for field,pattern in [('incident_date',r'(?im)^incident date:\s*(\d{4}-\d{2}-\d{2})'),('client',r'(?im)^client:\s*([^\n]+)'),('amount',r'(?im)^amount:\s*(\$[\d,.]+)'),('treatment',r'(?im)^treatment:\s*([^\n]+)')]:
-            for match in re.finditer(pattern,s):
-                value=match.group(1).strip();cid=uid();db().execute('INSERT INTO candidates(id,matter_id,source_id,field,value,span) VALUES(?,?,?,?,?,?)',(cid,mid,sid,field,value,match.group(0)));found.append(dict(id=cid,field=field,value=value,source_id=sid,status='Unreviewed'))
+        found = []
+        if app.config.get("AI_ENABLED"):
+            for item in ai_results:
+                cid = uid()
+                db().execute(
+                    'INSERT INTO candidates(id,matter_id,source_id,field,value,span) VALUES(?,?,?,?,?,?)',
+                    (cid,mid,sid,item['field'],item['value'],item['span'])
+                )
+                found.append(dict(
+                    id=cid,field=item['field'],
+                    value=item['value'],source_id=sid,
+                    status='Unreviewed'
+                ))
+            audit(mid,'ai.extraction',after=len(found))
+        else:
+            # Candidate-only extraction: explicit labeled text, never an autonomous decision.
+            found=[]
+            for field,pattern in [('incident_date',r'(?im)^incident date:\s*(\d{4}-\d{2}-\d{2})'),('client',r'(?im)^client:\s*([^\n]+)'),('amount',r'(?im)^amount:\s*(\$[\d,.]+)'),('treatment',r'(?im)^treatment:\s*([^\n]+)')]:
+                for match in re.finditer(pattern,s):
+                    value=match.group(1).strip();cid=uid();db().execute('INSERT INTO candidates(id,matter_id,source_id,field,value,span) VALUES(?,?,?,?,?,?)',(cid,mid,sid,field,value,match.group(0)));found.append(dict(id=cid,field=field,value=value,source_id=sid,status='Unreviewed'))
         if re.search(r'(?i)hearing tomorrow|urgent callback',s):
             if not db().execute("SELECT 1 FROM alerts WHERE matter_id=? AND rule='urgent-review' AND status='Open'",(mid,)).fetchone():db().execute('INSERT INTO alerts VALUES(?,?,?,?,?,?)',(uid(),mid,sid,'urgent-review','Open','Synthetic keyword requires attorney review; not a legal deadline'))
         mark_stale(mid);audit(mid,'source.added',after=sid);db().commit();return jsonify(id=sid,duplicate_of=existing['id'] if existing else None,version=version,candidates=found),201
